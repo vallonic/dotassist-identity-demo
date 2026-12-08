@@ -1,0 +1,13 @@
+<!-- Only on pages for a signed-in user: tells the widget where to get a token. -->
+<script>
+window.verassistConfig = Object.assign(window.verassistConfig || {}, {
+  identity: {
+    getToken: function () {
+      return fetch('/assistant-token', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { return (d && d.token) || null; })
+        .catch(function () { return null; });
+    }
+  }
+});
+</script>

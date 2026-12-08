@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Identity demo ({{IMPLEMENTATION}})</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+  form { display: inline; } button { font: inherit; margin-right: .5rem; }
+  pre { background: #f4f4f4; padding: 1rem; overflow: auto; font-size: 13px; }
+</style>
+{{IDENTITY}}
+{{WIDGET}}
+</head>
+<body>
+<h1>Identity demo <small>({{IMPLEMENTATION}})</small></h1>
+{{ACCOUNT}}
+<p>Signed in, this page gives the widget <code>verassistConfig.identity.getToken()</code>.
+Try it in the console:</p>
+<pre>verassistConfig.identity.getToken().then(console.log)</pre>
+<p>Then check the token: <code>python3 verify.py &lt;token&gt;</code></p>
+</body>
+</html>

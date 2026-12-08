@@ -1,36 +1,79 @@
-# Demo: VERAssist on WordPress + WooCommerce
+# Signed-in customers for the Assistant: how your site signs them
 
-A local WordPress shop with the plugin from [`vallonic/dotassist-wordpress-plugin`](https://github.com/vallonic/dotassist-wordpress-plugin) mounted, for trying the widget and the token for signed-in customers. Private for now.
+The Assistant on your site can look up a customer's own orders, but only once the customer is known for sure. The customer typing "I am kim@example.com" in the chat is not enough. Your site already knows who is signed in, so your site tells the Assistant, in a token signed with a key that only your server and our app know.
 
-## Start
+This repo shows that in three small sites with a login: **Node**, **PHP** and **Python**. None needs a dependency. The part that matters is about 20 lines in each. Private for now.
 
-```bash
-git clone git@github.com:vallonic/dotassist-wordpress-plugin.git
-git clone git@github.com:vallonic/dotassist-wordpress-demo.git
-cd dotassist-wordpress-demo
-bin/setup.sh            # makes .env from .env.example on the first run
+WordPress and WooCommerce don't need any of this: the plugin `vallonic/dotassist-wordpress-plugin` does it. Shopify and Shopware have their own built-in way.
+
+## How it works
+
+1. You get a **key** in the dashboard. It stays on your server and never goes in a page.
+2. For a signed-in user, your page sets `verassistConfig.identity.getToken`, a function that returns a promise of a token (or `null`). See [`shared/identity.html`](shared/identity.html).
+3. When the Assistant needs to know who the customer is, the widget calls `getToken()`. The function calls an endpoint on **your own** site (here `/assistant-token`). The user's login cookie goes along, and the endpoint answers with a freshly signed token.
+4. Our app checks the token. When it holds, the Assistant may look up that customer's data. When it does not, nothing is looked up.
+
+Fetch the token through an endpoint rather than printing it in the page. A token in the HTML ends up in caches and is stale once the page has been open for 10 minutes.
+
+## The token
+
+A JWT, signed with **HS256** (HMAC-SHA256) and your key:
+
+| Claim | Required | Value |
+|---|---|---|
+| `aud` | yes | the property ID (Widget → Installation in the dashboard, the ID at the end of the code) |
+| `sub` | yes | your own id for this customer, stable for as long as the account exists (not the email address) |
+| `iat` | yes | issued at, in seconds |
+| `exp` | yes | expires, at most 1 hour after `iat`; 10 minutes is enough |
+| `iss` | advised | your site, e.g. `https://shop.example.com/` |
+| `email` | no | the account's email address |
+| `jti` | advised | a random id per token, so a token is used once |
+| `v`, `platform` | no | `1` and `custom` |
+
+The signature is made like this (Node; the PHP and Python versions are in the demos):
+
+```js
+const unsigned = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })) + '.' + base64url(JSON.stringify(claims));
+const token = unsigned + '.' + createHmac('sha256', key).update(unsigned).digest('base64url');
 ```
 
-Then set `PROPERTY_ID` in `.env`. Take it from Widget → Installation in the dashboard: the ID at the end of the code. Run `bin/setup.sh` again. The site runs at http://localhost:8088. Logins: `admin`/`admin` (admin) and `klant`/`klant` (WooCommerce customer).
+Any JWT library does the same, e.g. `jwt.sign(claims, key, { algorithm: 'HS256' })`.
 
-By default the widget comes from the local app (`ASSISTANT_APP_URL=https://localhost`). Point it at production with `https://app.verassist.ai`.
+[`verify.py`](verify.py) checks a token the way our app does. A token is refused when:
 
-## Trying the token for signed-in customers
+- the alg is not HS256;
+- the signature does not match;
+- `aud` is not the property;
+- `sub` is empty;
+- it has expired;
+- `iat` is in the future;
+- it is valid for longer than 1 hour.
 
-1. Sign in as `klant` and open the shop.
-2. In the browser console:
+## Try it
 
-   ```js
-   fetch(verassistConfig.identity.url, { headers: { 'X-WP-Nonce': verassistConfig.identity.nonce } })
-     .then(r => r.json()).then(console.log)
-   ```
+```bash
+cp .env.example .env          # PROPERTY_ID and IDENTITY_SECRET; the example values work for the demo
+node node/server.mjs          # http://localhost:3001
+php -S localhost:3002 php/index.php
+python3 python/app.py         # http://localhost:3003
+```
 
-   This returns `{ token, expires_in }`. Signed out, `verassistConfig.identity` does not exist and the route answers 401.
-3. `bin/token.sh` prints a token for `klant` from the command line, along with the claims checked against the key from `.env`.
+Sign in as Kim or Sam, then in the browser console:
 
-The token format is in the plugin's README.
+```js
+verassistConfig.identity.getToken().then(console.log)
+```
 
-## Other
+and check the token with `python3 verify.py <token>`. `./test.sh` runs all three demos and checks them: no token while signed out, a token `verify.py` accepts once signed in, none again after signing out.
 
-- `bin/wp …` runs WP-CLI against the demo, for example `bin/wp option get vallonic_assistant_settings`.
-- `docker compose down -v` removes the demo completely.
+## Rules for your own site
+
+- The key belongs on the server. Never put it in JavaScript, an app bundle or a page.
+- The token endpoint answers only for the signed-in user. Use no CORS headers, so another site cannot fetch a token with your user's cookie.
+- Send `Cache-Control: no-store` on the token endpoint.
+- `sub` is your customer's id, the same one the orders in your shop carry. The Assistant looks orders up by `sub`, never by an email address.
+- Key leaked? Make a new one in the dashboard. Tokens signed with the old key stop working at once.
+
+## Status
+
+The widget and the app do not read `getToken` yet. That comes with identity verification in the app. This repo fixes the format both sides keep to.

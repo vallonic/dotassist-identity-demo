@@ -1,0 +1,10 @@
+<!-- The installation code from the dashboard (Widget → Installation), unchanged. -->
+<script>
+(function(v, e, r, a) {
+    v.verassistConfig = r;
+    var s = e.createElement('script');
+    s.src = '{{APP_URL}}/widget/' + a + '/native.js';
+    s.async = true;
+    e.head.appendChild(s);
+})(window, document, window.verassistConfig || {}, '{{PROPERTY_ID}}');
+</script>
