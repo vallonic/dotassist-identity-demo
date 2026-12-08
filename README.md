@@ -1,8 +1,8 @@
 # Signed-in customers for the Assistant: how your site signs them
 
-The Assistant on your site can look up a customer's own orders, but only once the customer is known for sure. The customer typing "I am kim@example.com" in the chat is not enough. Your site already knows who is signed in, so your site tells the Assistant, in a token signed with a key that only your server and our app know.
+Before the Assistant helps a customer with their own orders or account, the customer has to be known for sure. The customer typing "I am kim@example.com" in the chat is not enough. Your site already knows who is signed in, so your site tells the Assistant, in a token signed with a key that only your server and our app know.
 
-This repo shows that in three small sites with a login: **Node**, **PHP** and **Python**. None needs a dependency. The part that matters is about 20 lines in each. Private for now.
+This repo shows that in three small sites with a login: **Node**, **PHP** and **Python**. None needs a dependency. The part that matters is about 20 lines in each. Copy what you need: the code is under the MIT licence.
 
 WordPress and WooCommerce don't need any of this: the plugin `vallonic/dotassist-wordpress-plugin` does it. Shopify and Shopware have their own built-in way.
 
@@ -76,4 +76,6 @@ and check the token with `python3 verify.py <token>`. `./test.sh` runs all three
 
 ## Status
 
-The widget and the app do not read `getToken` yet. That comes with identity verification in the app. This repo fixes the format both sides keep to.
+The widget reads `getToken()` and the app checks the token as described here, from the app's next release. A customer signed in this way then shows in the dashboard with a seal. Looking up orders for a site built by hand is not there yet: for now that works through the WordPress plugin.
+
+Found a security problem? Report it privately under Security → Report a vulnerability, not in an issue.
